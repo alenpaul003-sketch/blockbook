@@ -1,0 +1,755 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Block Book • Expense Tracker</title>
+<style>
+  :root{
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --muted: #6b7280;
+    --accent: #0b66ff;
+    --danger: #ff4d4f;
+    --success: #16a34a;
+    --glass: rgba(255,255,255,0.6);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    color-scheme: light;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background: linear-gradient(180deg,var(--bg),#ffffff);
+    padding:28px;
+    color:#111827;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  /* Container */
+  .wrap{
+    max-width:1100px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns: 1fr 380px;
+    gap:28px;
+    align-items:start;
+  }
+
+  header{
+    grid-column:1/-1;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+    margin-bottom:8px;
+  }
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .logo{
+    width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--accent),#6b9cff);
+    display:flex;align-items:center;justify-content:center;color:white;font-weight:600;font-size:20px;box-shadow:0 6px 18px rgba(11,102,255,0.12)
+  }
+  h1{font-size:18px;margin:0}
+  p.lead{margin:0;color:var(--muted);font-size:13px}
+
+  /* Main card */
+  .card{
+    background:var(--card);
+    border-radius:14px;
+    padding:20px;
+    box-shadow:0 6px 30px rgba(16,24,40,0.06);
+  }
+
+  /* Dashboard */
+  .dashboard{
+    display:grid;
+    grid-template-columns: repeat(3,1fr);
+    gap:12px;
+    margin-bottom:16px;
+  }
+  .stat{
+    padding:14px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfbfd);
+    border:1px solid rgba(16,24,40,0.03);
+  }
+  .stat .num{font-size:18px;font-weight:700}
+  .stat .lbl{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* Forms */
+  form .row{display:flex;gap:10px;margin-bottom:10px}
+  input[type="text"], input[type="number"], input[type="date"], select{
+    width:100%;padding:10px;border-radius:8px;border:1px solid #e6e7eb;background:transparent;font-size:14px;
+  }
+  .btn{
+    display:inline-block;padding:10px 14px;border-radius:10px;border:0;background:var(--accent);color:white;font-weight:600;
+    cursor:pointer;font-size:14px;
+  }
+  .btn.ghost{background:transparent;border:1px solid rgba(16,24,40,0.06);color:var(--muted);font-weight:600}
+  .btn.danger{background:var(--danger)}
+  .small{font-size:13px;padding:8px 10px;border-radius:8px}
+
+  /* Right column */
+  .right{
+    display:flex;flex-direction:column;gap:16px;
+    position:sticky;top:28px;
+  }
+
+  /* Transactions table */
+  .table-wrap{overflow:auto;max-height:420px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:10px;text-align:left;border-bottom:1px solid rgba(16,24,40,0.04)}
+  th{font-weight:600;color:var(--muted);font-size:12px}
+  tr:hover td{background:rgba(11,102,255,0.02)}
+
+  .chip{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px}
+  .chip.income{background:rgba(22,163,74,0.12);color:var(--success)}
+  .chip.expense{background:rgba(255,77,79,0.08);color:var(--danger)}
+
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+
+  /* Tiny footer notes */
+  .muted{color:var(--muted);font-size:13px}
+
+  /* Responsive */
+  @media (max-width:980px){
+    .wrap{grid-template-columns:1fr; padding:18px}
+    .right{position:relative}
+  }
+
+  /* Modal */
+  .modal{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(3,7,18,0.45);visibility:hidden;opacity:0;transition:all .18s;
+  }
+  .modal.show{visibility:visible;opacity:1}
+  .modal .card{width:520px;max-width:94%}
+  .row-center{display:flex;gap:10px;align-items:center}
+  .txt-muted{color:var(--muted)}
+  .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+  .file{display:none}
+  .note{font-size:13px;color:var(--muted);margin-top:8px}
+  canvas{width:100%;height:160px;display:block;border-radius:8px}
+  .file-label{font-size:13px;color:var(--muted);cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">BK</div>
+        <div>
+          <h1>Block Book</h1>
+          <p class="lead">expense tracker & bookkeeping.</p>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="muted">All data saved locally</div>
+        <button class="btn ghost" id="exportCsv">Export CSV</button>
+        <label class="file-label btn ghost" for="importFile">Import</label>
+        <input id="importFile" class="file" type="file" accept=".csv,text/csv" />
+      </div>
+    </header>
+
+    <!-- Left: Main -->
+    <main>
+      <section class="card">
+        <div class="dashboard" aria-hidden="true">
+          <div class="stat">
+            <div class="num" id="balance">₹0.00</div>
+            <div class="lbl">Balance</div>
+          </div>
+          <div class="stat">
+            <div class="num" id="incomeTotal">₹0.00</div>
+            <div class="lbl">Total Income</div>
+          </div>
+          <div class="stat">
+            <div class="num" id="expenseTotal">₹0.00</div>
+            <div class="lbl">Total Expenses</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+          <form id="entryForm" class="card" style="padding:12px;">
+            <h3 style="margin:0 0 12px 0;font-size:15px">Add transaction</h3>
+            <div class="row">
+              <select id="type" required>
+                <option value="expense">Expense</option>
+                <option value="income">Income</option>
+              </select>
+              <input type="date" id="date" required />
+            </div>
+            <div class="row">
+              <input type="text" id="amount" placeholder="Amount (₹)" inputmode="decimal" required />
+              <select id="category"></select>
+            </div>
+            <div class="row">
+              <input type="text" id="note" placeholder="Note (optional)" />
+              <button type="button" id="addCategoryBtn" class="small">+ Category</button>
+            </div>
+            <div class="row" style="justify-content:space-between;align-items:center">
+              <div class="muted">Quick add: press Enter in amount to submit</div>
+              <div>
+                <button class="btn" id="saveBtn" type="submit">Add</button>
+                <button type="button" id="clearForm" class="btn ghost">Clear</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="card" style="padding:12px">
+            <h3 style="margin:0 0 12px 0;font-size:15px">Monthly summary</h3>
+            <canvas id="monthChart" aria-label="Monthly summary chart" role="img"></canvas>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+              <div class="chip income">Income</div>
+              <div class="chip expense">Expense</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:12px">
+          <div class="controls" style="justify-content:space-between">
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="search" type="text" placeholder="Search note or amount" class="small" />
+              <select id="filterMonth" class="small"></select>
+              <select id="filterType" class="small">
+                <option value="all">All</option>
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+              </select>
+              <select id="filterCategory" class="small">
+                <option value="all">All categories</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="btn ghost" id="clearAll">Reset</button>
+              <button class="btn" id="newLedgerBtn">New Ledger</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" id="txWrap">
+            <table id="txTable" aria-live="polite">
+              <thead>
+                <tr><th>Date</th><th>Type</th><th>Category</th><th>Note</th><th>Amount</th><th></th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div style="margin-top:10px" class="muted">Tip: click an amount to edit a transaction.</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right column -->
+    <aside class="right">
+      <div class="card">
+        <h3 style="margin:0 0 12px 0;font-size:15px">Quick actions</h3>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn" id="quickExpense">Quick -50</button>
+          <button class="btn" id="quickIncome">Quick +1000</button>
+          <button class="btn ghost" id="openLedger">Open full ledger</button>
+        </div>
+        <p class="note">This app stores everything locally in your browser. Use export/import to backup.</p>
+      </div>
+
+      <div class="card">
+        <h4 style="margin:0 0 8px 0;font-size:14px">Categories</h4>
+        <div id="categoriesList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        <div style="margin-top:10px">
+          <input id="newCategory" type="text" placeholder="Category name" class="small" style="width:100%" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn small" id="addCategoryConfirm">Add</button>
+            <button class="btn ghost small" id="resetCategories">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card muted" style="font-size:13px">
+        <strong>About</strong>
+        <p class="txt-muted" style="margin-top:8px">Block Book . Good for quick tracking and exporting.</p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Modal for add category (also used for edit) -->
+  <div id="modal" class="modal" role="dialog" aria-hidden="true">
+    <div class="card" role="document">
+      <h3 id="modalTitle">Edit transaction</h3>
+      <form id="modalForm">
+        <div class="row"><select id="m_type"><option value="expense">Expense</option><option value="income">Income</option></select><input id="m_date" type="date" required /></div>
+        <div class="row"><input id="m_amount" type="number" step="0.01" required /><select id="m_category"></select></div>
+        <div class="row"><input id="m_note" type="text" placeholder="Note" /></div>
+        <div class="actions">
+          <button type="button" id="deleteTx" class="btn danger">Delete</button>
+          <button type="button" id="cancelModal" class="btn ghost">Cancel</button>
+          <button type="submit" class="btn">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+<script>
+/* Simple bookkeeping app (localStorage) */
+(() => {
+  // Utilities
+  const J = (sel)=>document.querySelector(sel);
+  const JAll = (sel)=>Array.from(document.querySelectorAll(sel));
+  const fmt = n => {
+    const num = Number(n)||0;
+    return num.toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2});
+  };
+  const todayISO = () => new Date().toISOString().slice(0,10);
+
+  // State & storage keys
+  const S_KEY = 'mini_bookkeeping_v1';
+  const DEFAULT_CATS = ['Food','Transport','Bills','Groceries','Salary','Entertainment','Others'];
+
+  let state = {
+    transactions: [],
+    categories: [...DEFAULT_CATS],
+  };
+
+  // Elements
+  const balanceEl = J('#balance');
+  const incomeEl = J('#incomeTotal');
+  const expenseEl = J('#expenseTotal');
+  const categorySelect = J('#category');
+  const mCategorySelect = J('#m_category');
+  const txTableBody = J('#txTable tbody');
+  const entryForm = J('#entryForm');
+  const typeIn = J('#type');
+  const dateIn = J('#date');
+  const amountIn = J('#amount');
+  const noteIn = J('#note');
+  const addCategoryBtn = J('#addCategoryBtn');
+  const newCategoryIn = J('#newCategory');
+  const addCategoryConfirm = J('#addCategoryConfirm');
+  const categoriesList = J('#categoriesList');
+  const filterMonth = J('#filterMonth');
+  const filterType = J('#filterType');
+  const filterCategory = J('#filterCategory');
+  const searchIn = J('#search');
+  const clearAllBtn = J('#clearAll');
+  const exportBtn = J('#exportCsv');
+  const importFile = J('#importFile');
+  const modal = J('#modal');
+  const modalTitle = J('#modalTitle');
+  const modalForm = J('#modalForm');
+  const mType = J('#m_type');
+  const mDate = J('#m_date');
+  const mAmount = J('#m_amount');
+  const mNote = J('#m_note');
+  const deleteTxBtn = J('#deleteTx');
+  const cancelModal = J('#cancelModal');
+  const monthChart = J('#monthChart');
+  const newLedgerBtn = J('#newLedgerBtn');
+  const quickExpense = J('#quickExpense');
+  const quickIncome = J('#quickIncome');
+  const openLedger = J('#openLedger');
+  const clearFormBtn = J('#clearForm');
+  const importLabel = J('label[for="importFile"]');
+
+  // Load / Save
+  function load() {
+    try {
+      const raw = localStorage.getItem(S_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        state = Object.assign(state, parsed);
+      } else {
+        state = {transactions:[], categories:[...DEFAULT_CATS]};
+        save();
+      }
+    } catch(e){
+      console.error('load err',e);
+    }
+  }
+  function save() {
+    localStorage.setItem(S_KEY, JSON.stringify(state));
+  }
+
+  // Helpers
+  function uid(){ return 't'+Math.random().toString(36).slice(2,9) }
+  function addTransaction(tx){
+    tx.id = uid();
+    tx.amount = Number(tx.amount);
+    state.transactions.push(tx);
+    state.transactions.sort((a,b)=> new Date(b.date) - new Date(a.date));
+    save();
+    render();
+    return tx;
+  }
+  function updateTransaction(id, patch){
+    const i = state.transactions.findIndex(t=>t.id===id);
+    if(i>=0){
+      state.transactions[i] = Object.assign({}, state.transactions[i], patch);
+      save(); render();
+      return state.transactions[i];
+    }
+  }
+  function deleteTransaction(id){
+    state.transactions = state.transactions.filter(t=>t.id!==id);
+    save(); render();
+  }
+  function addCategory(name){
+    name = String(name||'').trim();
+    if(!name) return;
+    if(!state.categories.includes(name)){
+      state.categories.push(name);
+      save(); render();
+    }
+  }
+  function resetCategories(){
+    state.categories = [...DEFAULT_CATS];
+    save(); render();
+  }
+
+  // Rendering
+  function renderStats(){
+    const income = state.transactions.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
+    const expense = state.transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+    const balance = income - expense;
+    balanceEl.textContent = fmt(balance);
+    incomeEl.textContent = fmt(income);
+    expenseEl.textContent = fmt(expense);
+  }
+
+  function renderCategories(){
+    // selects
+    categorySelect.innerHTML = state.categories.map(c=>`<option>${escapeHtml(c)}</option>`).join('');
+    mCategorySelect.innerHTML = state.categories.map(c=>`<option>${escapeHtml(c)}</option>`).join('');
+    filterCategory.innerHTML = `<option value="all">All categories</option>` + state.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    // list chips
+    categoriesList.innerHTML = state.categories.map(c=>`<div class="chip" title="${escapeHtml(c)}">${escapeHtml(c)}</div>`).join('');
+  }
+
+  function renderMonthsFilter(){
+    // Build unique months from transactions
+    const months = Array.from(new Set(state.transactions.map(t=>{
+      const d = new Date(t.date);
+      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+    }))).sort((a,b)=>b.localeCompare(a));
+    // Add recent months (6) if empty
+    if(months.length===0){
+      const now = new Date();
+      for(let i=0;i<6;i++){
+        const mm = new Date(now.getFullYear(), now.getMonth()-i,1);
+        const key = mm.getFullYear()+'-'+String(mm.getMonth()+1).padStart(2,'0');
+        months.push(key);
+      }
+    }
+    filterMonth.innerHTML = '<option value="all">All months</option>' + months.map(m=>{
+      const [y,mo] = m.split('-'); return `<option value="${m}">${monthName(Number(mo))} ${y}</option>`;
+    }).join('');
+  }
+
+  function renderTable(){
+    const q = (searchIn.value||'').toLowerCase();
+    const fMonth = filterMonth.value;
+    const fType = filterType.value;
+    const fCat = filterCategory.value;
+
+    let items = state.transactions.slice();
+
+    if(fMonth !== 'all'){
+      items = items.filter(t => {
+        const d = new Date(t.date);
+        return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` === fMonth;
+      });
+    }
+    if(fType !== 'all'){
+      items = items.filter(t=>t.type===fType);
+    }
+    if(fCat !== 'all'){
+      items = items.filter(t=>t.category===fCat);
+    }
+    if(q){
+      items = items.filter(t => (t.note||'').toLowerCase().includes(q) || String(t.amount).includes(q));
+    }
+
+    txTableBody.innerHTML = items.map(t => `
+      <tr data-id="${t.id}">
+        <td style="width:110px">${escapeHtml(t.date)}</td>
+        <td><div class="chip ${t.type==='income'?'income':'expense'}">${escapeHtml(cap(t.type))}</div></td>
+        <td>${escapeHtml(t.category||'—')}</td>
+        <td>${escapeHtml(t.note||'')}</td>
+        <td style="font-weight:700;cursor:pointer" class="amt">${t.type==='income'?fmt(t.amount):'-'+fmt(t.amount)}</td>
+        <td style="text-align:right">
+          <button class="btn ghost small editBtn">Edit</button>
+        </td>
+      </tr>
+    `).join('') || `<tr><td colspan="6" class="muted">No transactions yet — add one above.</td></tr>`;
+
+    // Attach event listeners for edit clicks and inline click on amount
+    JAll('#txTable tbody tr').forEach(tr=>{
+      tr.querySelector('.editBtn')?.addEventListener('click',()=> openEdit(tr.dataset.id));
+      tr.querySelector('.amt')?.addEventListener('click',()=> openEdit(tr.dataset.id));
+    });
+  }
+
+  function renderChart(){
+    // Draw a simple monthly chart (income & expense) for last 6 months
+    const ctx = monthChart.getContext('2d');
+    const W = monthChart.clientWidth;
+    const H = 160;
+    monthChart.width = Math.floor(W*devicePixelRatio);
+    monthChart.height = Math.floor(H*devicePixelRatio);
+    ctx.scale(devicePixelRatio, devicePixelRatio);
+    monthChart.style.height = H+'px';
+
+    // Build months
+    const now = new Date();
+    const months = [];
+    for(let i=5;i>=0;i--){
+      const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+      months.push({key: d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'), label: monthName(d.getMonth()+1).slice(0,3)});
+    }
+    const incomeData = months.map(m => 0);
+    const expenseData = months.map(m => 0);
+    state.transactions.forEach(t=>{
+      const d = new Date(t.date);
+      const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+      const idx = months.findIndex(mm=>mm.key===key);
+      if(idx>=0){
+        if(t.type==='income') incomeData[idx]+=t.amount;
+        else expenseData[idx]+=t.amount;
+      }
+    });
+
+    // Clear
+    ctx.clearRect(0,0,W,H);
+    // Grid lines
+    const maxVal = Math.max(...incomeData.concat(expenseData), 1000);
+    const pad = 28;
+    const chartW = W - pad*2;
+    const chartH = H - pad*2;
+    ctx.strokeStyle = 'rgba(16,24,40,0.04)';
+    ctx.lineWidth = 1;
+    for(let i=0;i<=4;i++){
+      const y = pad + (chartH/4)*i;
+      ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(pad+chartW,y); ctx.stroke();
+    }
+
+    // Bars
+    const barWidth = chartW / (months.length*2);
+    months.forEach((m, i) => {
+      const ix = pad + i*(barWidth*2) + barWidth*0.1;
+      const incomeH = (incomeData[i]/maxVal)*chartH;
+      const expenseH = (expenseData[i]/maxVal)*chartH;
+
+      // income bar
+      ctx.fillStyle = 'rgba(22,163,74,0.18)';
+      ctx.fillRect(ix, pad+chartH-incomeH, barWidth*0.9, incomeH);
+      // expense bar
+      ctx.fillStyle = 'rgba(255,77,79,0.14)';
+      ctx.fillRect(ix+barWidth*0.95, pad+chartH-expenseH, barWidth*0.9, expenseH);
+
+      // label
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.font = '11px system-ui, -apple-system';
+      ctx.textAlign = 'center';
+      ctx.fillText(m.label, ix + barWidth*0.95, pad+chartH+14);
+    });
+  }
+
+  function render(){
+    renderStats();
+    renderCategories();
+    renderMonthsFilter();
+    renderTable();
+    renderChart();
+  }
+
+  // Event handlers
+  entryForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const tx = {
+      type: typeIn.value,
+      date: dateIn.value || todayISO(),
+      amount: Number(amountIn.value),
+      category: categorySelect.value || 'Others',
+      note: noteIn.value || ''
+    };
+    if(!tx.amount || isNaN(tx.amount)) { alert('Enter a valid amount'); amountIn.focus(); return; }
+    addTransaction(tx);
+    entryForm.reset();
+    dateIn.value = todayISO();
+    typeIn.value = 'expense';
+    amountIn.focus();
+  });
+
+  amountIn.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); entryForm.requestSubmit(); } });
+
+  addCategoryBtn.addEventListener('click', ()=> {
+    const name = prompt('New category name');
+    if(name) addCategory(name.trim());
+  });
+
+  addCategoryConfirm.addEventListener('click', ()=> {
+    const nm = newCategoryIn.value.trim();
+    if(!nm) return alert('Enter a category name');
+    addCategory(nm);
+    newCategoryIn.value = '';
+  });
+
+  resetCategories.addEventListener?.('click', ()=> resetCategories()); // defined below by id
+
+  // Wire dynamic ids safely
+  document.getElementById('resetCategories').addEventListener('click', ()=> {
+    if(confirm('Reset categories to default?')) resetCategories();
+  });
+
+  filterMonth.addEventListener('change', renderTable);
+  filterType.addEventListener('change', renderTable);
+  filterCategory.addEventListener('change', renderTable);
+  searchIn.addEventListener('input', renderTable);
+  clearAllBtn.addEventListener('click', ()=>{
+    searchIn.value=''; filterMonth.value='all'; filterType.value='all'; filterCategory.value='all'; render();
+  });
+
+  // Quick actions
+  quickExpense.addEventListener('click', ()=> addTransaction({type:'expense',date:todayISO(),amount:50,category:'Others',note:'Quick -50'}));
+  quickIncome.addEventListener('click', ()=> addTransaction({type:'income',date:todayISO(),amount:1000,category:'Salary',note:'Quick +1000'}));
+  openLedger.addEventListener('click', ()=> {
+    alert('Ledger: scroll the transactions table on the left. Use export/import to backup.');
+  });
+
+  newLedgerBtn.addEventListener('click', ()=> {
+    if(confirm('Are you sure you want to clear all transactions and start a new ledger? This cannot be undone.')){
+      state.transactions = [];
+      save(); render();
+    }
+  });
+
+  clearFormBtn.addEventListener('click', ()=> entryForm.reset(), false);
+
+  // Export CSV
+  function toCSV(rows){
+    const header = ['id','date','type','category','note','amount'];
+    const lines = [header.join(',')];
+    for(const r of rows){
+      const line = header.map(h=>{
+        const v = r[h] ?? '';
+        return `"${String(v).replace(/"/g,'""')}"`;
+      }).join(',');
+      lines.push(line);
+    }
+    return lines.join('\n');
+  }
+  exportBtn.addEventListener('click', ()=>{
+    const csv = toCSV(state.transactions);
+    const blob = new Blob([csv],{type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'transactions.csv'; document.body.appendChild(a); a.click();
+    a.remove(); URL.revokeObjectURL(url);
+  });
+
+  // Import CSV
+  importFile.addEventListener('change', async (ev)=>{
+    const file = ev.target.files[0];
+    if(!file) return;
+    const txt = await file.text();
+    try {
+      const lines = txt.split(/\r?\n/).filter(Boolean);
+      const header = lines.shift().split(',').map(h=>h.replace(/(^"|"$)/g,'').trim());
+      const parsed = lines.map(l=>{
+        // naive CSV parse for quoted fields
+        const cols = l.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || [];
+        const obj = {};
+        cols.forEach((c,i)=> obj[header[i]] = (c||'').replace(/^"|"$/g,'').replace(/""/g,'"'));
+        return obj;
+      });
+      // integrate
+      let added = 0;
+      parsed.forEach(p=>{
+        const tx = {
+          id: p.id || undefined,
+          date: p.date || todayISO(),
+          type: p.type==='income'?'income':'expense',
+          category: p.category || 'Others',
+          note: p.note || '',
+          amount: Number(p.amount)||0
+        };
+        if(tx.amount>0) { addTransaction(tx); added++; }
+      });
+      alert('Imported ' + added + ' transactions.');
+    } catch(err){
+      alert('Import failed: invalid CSV');
+      console.error(err);
+    } finally {
+      importFile.value = '';
+    }
+  });
+
+  // Modal edit
+  let editingId = null;
+  function openEdit(id){
+    const tx = state.transactions.find(t=>t.id===id);
+    if(!tx) return;
+    editingId = id;
+    modalTitle.textContent = 'Edit transaction';
+    mType.value = tx.type;
+    mDate.value = tx.date;
+    mAmount.value = tx.amount;
+    mNote.value = tx.note;
+    // ensure category select updated
+    mCategorySelect.innerHTML = state.categories.map(c=>`<option ${c===tx.category?'selected':''}>${escapeHtml(c)}</option>`).join('');
+    modal.classList.add('show'); modal.setAttribute('aria-hidden','false');
+  }
+  cancelModal.addEventListener('click', closeModal);
+  function closeModal(){ modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); editingId = null; }
+
+  modalForm.addEventListener('submit', (e)=>{
+    e.preventDefault();
+    if(!editingId) return;
+    const patch = { type: mType.value, date: mDate.value, amount: Number(mAmount.value), category: mCategorySelect.value, note: mNote.value };
+    updateTransaction(editingId, patch);
+    closeModal();
+  });
+
+  deleteTxBtn.addEventListener('click', ()=>{
+    if(!editingId) return;
+    if(confirm('Delete this transaction?')){ deleteTransaction(editingId); closeModal(); }
+  });
+
+  // Click outside modal to close
+  modal.addEventListener('click', (ev)=>{ if(ev.target===modal) closeModal(); });
+
+  // Import label handler (visual)
+  importLabel.addEventListener('click', ()=> importFile.click());
+
+  // Helpers and small utilities
+  function monthName(m){ // 1-based month
+    const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return names[(m|0)-1] || names[new Date().getMonth()];
+  }
+  function cap(s){ return String(s||'').charAt(0).toUpperCase()+String(s||'').slice(1) }
+  function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  // Initialize
+  function init(){
+    load();
+    // default date
+    dateIn.value = todayISO();
+    render();
+  }
+
+  init();
+
+  // Expose some debug on window for convenience
+  window._miniBK = {
+    state,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    addCategory,
+    resetCategories,
+    save
+  };
+
+})();
+</script>
+</body>
+</html>
